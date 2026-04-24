@@ -1,12 +1,9 @@
 <template>
   <div class="discarded-tiles" :class="`position-${position}`">
     <div class="discarded-grid">
-      <MahjongTile
-        v-for="tile in displayTiles"
-        :key="tile.id"
-        :tile="tile"
-        :is-discarded="true"
-      />
+      <div v-for="tile in displayTiles" :key="tile.id" class="tile-wrapper">
+        <MahjongTile :tile="tile" :is-discarded="true" />
+      </div>
     </div>
   </div>
 </template>
@@ -22,7 +19,8 @@ const props = defineProps<{
 }>();
 
 const displayTiles = computed(() => {
-  return props.discardedTiles.slice(-16);
+  const maxShow = props.position === 'left' || props.position === 'right' ? 8 : 16;
+  return props.discardedTiles.slice(-maxShow);
 });
 </script>
 
@@ -34,31 +32,64 @@ const displayTiles = computed(() => {
 }
 
 .discarded-grid {
-  display: grid;
-  grid-template-columns: repeat(8, 44px);
-  grid-template-rows: repeat(2, 64px);
-  gap: 4px;
+  display: flex;
+  flex-wrap: wrap;
   justify-content: center;
+  align-items: center;
+  gap: 2px;
 }
 
 .position-bottom .discarded-grid,
 .position-top .discarded-grid {
-  grid-template-columns: repeat(8, 44px);
-  grid-template-rows: repeat(2, 64px);
+  max-width: 400px;
+  flex-direction: row;
 }
 
 .position-left .discarded-grid,
 .position-right .discarded-grid {
-  grid-template-columns: repeat(2, 44px);
-  grid-template-rows: repeat(8, 64px);
+  max-height: 200px;
+  flex-direction: column;
 }
 
-.position-left,
-.position-right {
-  transform: rotate(90deg);
+.position-left .tile-wrapper,
+.position-right .tile-wrapper {
+  display: flex;
+  justify-content: center;
 }
 
-.discarded-grid .mahjong-tile {
-  transform: scale(0.85);
+.tile-wrapper {
+  transition: transform 0.2s ease;
+}
+
+.position-left .discarded-grid :deep(.mahjong-tile),
+.position-right .discarded-grid :deep(.mahjong-tile) {
+  width: 36px;
+  height: 52px;
+}
+
+.position-left .discarded-grid :deep(.tile-value),
+.position-right .discarded-grid :deep(.tile-value) {
+  font-size: 18px;
+}
+
+.position-left .discarded-grid :deep(.tile-suit),
+.position-right .discarded-grid :deep(.tile-suit) {
+  font-size: 10px;
+}
+
+.position-top .discarded-grid :deep(.mahjong-tile),
+.position-bottom .discarded-grid :deep(.mahjong-tile) {
+  width: 40px;
+  height: 58px;
+}
+
+.position-top .discarded-grid :deep(.tile-value),
+.position-bottom .discarded-grid :deep(.tile-value) {
+  font-size: 20px;
+}
+
+.position-top .discarded-grid :deep(.tile-suit),
+.position-bottom .discarded-grid :deep(.tile-suit) {
+  font-size: 11px;
 }
 </style>

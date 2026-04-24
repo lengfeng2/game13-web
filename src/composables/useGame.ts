@@ -1,7 +1,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { MahjongGame } from '../game/MahjongGame';
 import { GameState, Tile, Suit, ActionType, Player } from '../types/mahjong';
-import { playSound, SoundType, toggleSound, getSoundEnabled } from '../utils/soundManager';
+import { playSound, SoundType, toggleSound, getSoundEnabled, initAudio, playClickSound } from '../utils/soundManager';
 
 const game = ref<MahjongGame | null>(null);
 const gameState = ref<GameState | null>(null);
@@ -41,6 +41,9 @@ export function useGame() {
   const startGame = () => {
     if (!game.value) return;
     
+    initAudio();
+    playClickSound();
+    
     game.value.startNewRound();
     
     const player0 = gameState.value?.players[0];
@@ -57,6 +60,9 @@ export function useGame() {
 
   const selectQueMen = (suit: Suit) => {
     if (!game.value) return;
+    
+    initAudio();
+    playClickSound();
     
     game.value.setQueMen(0, suit);
     showQueMenSelect.value = false;
@@ -91,6 +97,9 @@ export function useGame() {
 
   const discardSelectedTile = () => {
     if (!game.value || !selectedTile.value) return;
+    
+    initAudio();
+    playClickSound();
     
     game.value.discardTile(selectedTile.value);
     selectedTile.value = null;
@@ -158,6 +167,9 @@ export function useGame() {
   const takeAction = (action: ActionType) => {
     if (!game.value) return;
     
+    initAudio();
+    playClickSound();
+    
     game.value.takeAction(action);
     
     if (isSoundEnabled.value) {
@@ -176,6 +188,9 @@ export function useGame() {
   };
 
   const toggleAutoPlay = () => {
+    initAudio();
+    playClickSound();
+    
     isAutoPlay.value = !isAutoPlay.value;
     if (game.value) {
       game.value.setPlayerAi(0, isAutoPlay.value);
@@ -192,6 +207,9 @@ export function useGame() {
   };
 
   const toggleGameSound = () => {
+    initAudio();
+    playClickSound();
+    
     isSoundEnabled.value = toggleSound();
   };
 
