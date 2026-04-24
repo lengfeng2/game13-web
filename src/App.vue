@@ -9,6 +9,14 @@
           {{ gameState.turnTimeLeft }}s
         </span>
       </div>
+      <div class="game-controls">
+        <button class="control-btn" :class="{ 'active': isAutoPlay }" @click="toggleAutoPlay">
+          {{ isAutoPlay ? '托管中' : '托管' }}
+        </button>
+        <button class="control-btn" :class="{ 'active': isSoundEnabled }" @click="toggleGameSound">
+          {{ isSoundEnabled ? '🔊' : '🔇' }}
+        </button>
+      </div>
     </div>
 
     <div class="game-table">
@@ -68,7 +76,7 @@
 
       <div class="table-center">
         <div class="last-discarded" v-if="gameState?.lastDiscardedTile">
-          <div class="discarded-label">最近打出</div>
+          <div class="discarded-label">最近打出 ({{ getLastDiscardedPlayerName() }})</div>
           <MahjongTile :tile="gameState.lastDiscardedTile" :is-discarded="true" />
         </div>
       </div>
@@ -111,12 +119,16 @@
           />
           
           <button
-            v-else-if="isPlayerTurn && selectedTile && gameState?.phase === 'playing'"
+            v-else-if="isPlayerTurn && selectedTile && gameState?.phase === 'playing' && !isAutoPlay"
             class="discard-btn"
             @click="discardSelectedTile"
           >
             打出
           </button>
+          
+          <div v-else-if="isPlayerTurn && gameState?.phase === 'playing' && isAutoPlay" class="auto-play-indicator">
+            托管自动出牌中...
+          </div>
         </div>
       </div>
     </div>
@@ -159,13 +171,26 @@ const {
   isPlayerTurn,
   player0,
   remainingTiles,
+  isAutoPlay,
+  isSoundEnabled,
   startGame,
   selectQueMen,
   selectTileForDiscard,
   discardSelectedTile,
   takeAction,
-  getPlayerByPosition
+  getPlayerByPosition,
+  toggleAutoPlay,
+  toggleGameSound
 } = useGame();
+
+const getLastDiscardedPlayerName = (): string => {
+  if (gameState.value?.lastDiscardedBy === null || gameState.value?.lastDiscardedBy === undefined) {
+    return '';
+  }
+  const playerIndex = gameState.value.lastDiscardedBy;
+  const player = gameState.value.players[playerIndex];
+  return player?.name || '';
+};
 </script>
 
 <style scoped>
@@ -199,6 +224,34 @@ const {
   display: flex;
   gap: 24px;
   align-items: center;
+}
+
+.game-controls {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.control-btn {
+  padding: 8px 16px;
+  font-size: 14px;
+  font-weight: bold;
+  background: rgba(255, 255, 255, 0.1);
+  color: #e5e7eb;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.control-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.control-btn.active {
+  background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
+  border-color: #22c55e;
+  color: white;
 }
 
 .info-item {
@@ -279,6 +332,9 @@ const {
   flex-direction: column;
   align-items: center;
   gap: 8px;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.3);
+  border-radius: 12px;
 }
 
 .discarded-label {
@@ -313,6 +369,16 @@ const {
 
 .discard-btn:active {
   transform: translateY(0);
+}
+
+.auto-play-indicator {
+  padding: 12px 24px;
+  background: rgba(34, 197, 94, 0.2);
+  border: 2px solid #22c55e;
+  border-radius: 8px;
+  color: #4ade80;
+  font-weight: bold;
+  animation: pulse 1s infinite;
 }
 
 .start-screen {

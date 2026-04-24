@@ -2,14 +2,28 @@ import {
   Tile, Player, Wind, Suit, ActionType, HuType, 
   Combination, RoundResult, GameState, TingTile 
 } from '../types/mahjong';
-import { createDeck, sortTiles, removeTileFromArray, removeTilesFromArray, countTiles } from '../utils/tileUtils';
+import { createDeck, sortTiles, removeTileFromArray, removeTilesFromArray } from '../utils/tileUtils';
 import { isHu, canPeng, canGang, getTingTiles, getDiscardSuggestions } from '../utils/mahjongLogic';
+
+export type GameCallback = (state: GameState) => void;
 
 export class MahjongGame {
   private state: GameState;
+  private callbacks: Set<GameCallback> = new Set();
 
   constructor() {
     this.state = this.initializeGame();
+  }
+
+  subscribe(callback: GameCallback): () => void {
+    this.callbacks.add(callback);
+    return () => this.callbacks.delete(callback);
+  }
+
+  private notify(): void {
+    for (const callback of this.callbacks) {
+      callback(this.getState());
+    }
   }
 
   private initializeGame(): GameState {
@@ -52,7 +66,14 @@ export class MahjongGame {
   }
 
   getState(): GameState {
-    return { ...this.state };
+    return JSON.parse(JSON.stringify(this.state));
+  }
+
+  setPlayerAi(playerIndex: number, isAi: boolean): void {
+    if (playerIndex >= 0 && playerIndex < 4) {
+      this.state.players[playerIndex].isAi = isAi;
+      this.notify();
+    }
   }
 
   startNewRound(): void {
@@ -76,6 +97,7 @@ export class MahjongGame {
       player.tingTiles = [];
     }
 
+    this.notify();
     this.dealInitialTiles();
     this.selectQueMen();
     this.drawTile();
@@ -98,6 +120,7 @@ export class MahjongGame {
     for (const player of this.state.players) {
       player.handTiles = sortTiles(player.handTiles);
     }
+    this.notify();
   }
 
   private selectQueMen(): void {
@@ -106,6 +129,7 @@ export class MahjongGame {
         player.queMen = this.aiSelectQueMen(player.handTiles);
       }
     }
+    this.notify();
   }
 
   private aiSelectQueMen(tiles: Tile[]): Suit {
@@ -125,6 +149,7 @@ export class MahjongGame {
   setQueMen(playerIndex: number, suit: Suit): void {
     if (playerIndex >= 0 && playerIndex < 4) {
       this.state.players[playerIndex].queMen = suit;
+      this.notify();
     }
   }
 
@@ -161,6 +186,11 @@ export class MahjongGame {
           currentPlayer.exposedTiles
         );
         this.state.turnTimeLeft = this.state.totalTime;
+        this.notify();
+
+        if (currentPlayer.isAi && this.state.phase === 'playing') {
+          setTimeout(() => this.aiDiscard(), 1500);
+        }
       }
     }
   }
@@ -177,6 +207,7 @@ export class MahjongGame {
     this.state.lastDiscardedTile = tile;
     this.state.lastDiscardedBy = this.state.currentPlayerIndex;
 
+    this.notify();
     this.checkActions();
   }
 
@@ -225,6 +256,7 @@ export class MahjongGame {
         this.state.actionPlayerIndex = firstAction.playerIndex;
         this.state.actionOptions = [firstAction.action, ActionType.PASS];
         this.state.phase = 'actionWait';
+        this.notify();
 
         if (this.state.players[firstAction.playerIndex].isAi) {
           setTimeout(() => this.aiTakeAction(), 1000);
@@ -255,6 +287,7 @@ export class MahjongGame {
         this.state.actionPlayerIndex = null;
         this.state.actionOptions = [];
         this.state.phase = 'playing';
+        this.notify();
         this.nextPlayer();
         break;
     }
@@ -279,9 +312,10 @@ export class MahjongGame {
     this.state.actionPlayerIndex = null;
     this.state.actionOptions = [];
     this.state.phase = 'playing';
+    this.notify();
 
     if (player.isAi) {
-      setTimeout(() => this.aiDiscard(), 1000);
+      setTimeout(() => this.aiDiscard(), 1500);
     }
   }
 
@@ -304,6 +338,7 @@ export class MahjongGame {
     this.state.actionPlayerIndex = null;
     this.state.actionOptions = [];
     this.state.phase = 'playing';
+    this.notify();
 
     setTimeout(() => this.gangDrawTile(), 500);
   }
@@ -332,8 +367,9 @@ export class MahjongGame {
         this.handleGangShangHua(currentPlayer, huResult.huTypes, huResult.fan);
       } else {
         if (currentPlayer.isAi) {
-          setTimeout(() => this.aiDiscard(), 1000);
+          setTimeout(() => this.aiDiscard(), 1500);
         }
+        this.notify();
       }
     }
   }
@@ -459,6 +495,7 @@ export class MahjongGame {
       loserIndex
     };
     this.state.phase = 'result';
+    this.notify();
   }
 
   private endRound(): void {
@@ -472,6 +509,7 @@ export class MahjongGame {
       isGangShangHua: false,
       isQiangGang: false
     };
+    this.notify();
   }
 
   private nextPlayer(): void {
@@ -494,12 +532,9 @@ export class MahjongGame {
     this.state.actionPlayerIndex = null;
     this.state.actionOptions = [];
     this.state.phase = 'playing';
+    this.notify();
 
     this.drawTile();
-
-    if (this.state.players[nextIndex].isAi && this.state.phase === 'playing') {
-      setTimeout(() => this.aiDiscard(), 1000);
-    }
   }
 
   private aiTakeAction(): void {
@@ -517,6 +552,10 @@ export class MahjongGame {
     const currentPlayer = this.state.players[this.state.currentPlayerIndex];
     if (currentPlayer.isHu) {
       this.nextPlayer();
+      return;
+    }
+
+    if (this.state.phase !== 'playing' || this.state.currentPlayerIndex !== currentPlayer.index) {
       return;
     }
 
@@ -544,6 +583,7 @@ export class MahjongGame {
   updateTurnTime(): void {
     if (this.state.phase === 'playing' && this.state.turnTimeLeft > 0) {
       this.state.turnTimeLeft--;
+      this.notify();
       
       if (this.state.turnTimeLeft === 0) {
         const currentPlayer = this.state.players[this.state.currentPlayerIndex];
